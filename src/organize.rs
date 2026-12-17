@@ -275,7 +275,9 @@ pub fn organize(source: &str, options: FormatOptions) -> Result<String, Organize
     organizer.collect_scope(
         &items,
         0..body.len(),
-        !file.attrs_with_doc().all(allows_inner_header),
+        !file
+            .attrs_with_doc()
+            .all(|attr| allows_inner_header(attr, true)),
     );
     organizer.runs.sort_by_key(|run| run.range.start);
     let mut output = String::with_capacity(source.len());
@@ -346,7 +348,10 @@ impl Organizer<'_> {
     }
 
     fn collect_module(&mut self, module: &ast::Module) {
-        if !module.attrs_with_doc().all(allows_scope_attribute) {
+        if !module
+            .attrs_with_doc()
+            .all(|attr| allows_scope_attribute(attr, false))
+        {
             return;
         }
         let Some(list) = module.item_list() else {
@@ -359,16 +364,18 @@ impl Organizer<'_> {
         self.collect_scope(
             &items,
             usize::from(open.text_range().end())..usize::from(close.text_range().start()),
-            !list.attrs_with_doc().all(allows_inner_header),
+            !list
+                .attrs_with_doc()
+                .all(|attr| allows_inner_header(attr, false)),
         );
     }
 }
 
-fn allows_inner_header(attribute: ast::AnyAttr) -> bool {
-    attribute.kind().is_inner() && allows_scope_attribute(attribute)
+fn allows_inner_header(attribute: ast::AnyAttr, crate_root: bool) -> bool {
+    attribute.kind().is_inner() && allows_scope_attribute(attribute, crate_root)
 }
 
-fn allows_scope_attribute(attribute: ast::AnyAttr) -> bool {
+fn allows_scope_attribute(attribute: ast::AnyAttr, crate_root: bool) -> bool {
     let ast::AnyAttr::Attr(attribute) = attribute else {
         return true;
     };
@@ -392,6 +399,12 @@ fn allows_scope_attribute(attribute: ast::AnyAttr) -> bool {
         return false;
     };
     match meta {
+        ast::Meta::PathMeta(_) if crate_root && matches!(name.text(), "no_std" | "no_main") => true,
+        ast::Meta::KeyValueMeta(meta)
+            if crate_root && matches!(name.text(), "recursion_limit" | "type_length_limit") =>
+        {
+            matches!(meta.expr(), Some(ast::Expr::Literal(literal)) if literal.token().kind() == SyntaxKind::STRING)
+        }
         ast::Meta::KeyValueMeta(_) | ast::Meta::PathMeta(_) | ast::Meta::TokenTreeMeta(_)
             if name.text() == "doc" =>
         {
