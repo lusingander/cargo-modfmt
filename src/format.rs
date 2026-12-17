@@ -51,8 +51,8 @@ impl ResolvedFormat {
 
 #[derive(Default, Deserialize)]
 struct RustfmtDocument {
-    edition: Option<String>,
-    style_edition: Option<String>,
+    edition: Option<toml::Value>,
+    style_edition: Option<toml::Value>,
     max_width: Option<usize>,
     tab_spaces: Option<usize>,
     hard_tabs: Option<bool>,
@@ -129,8 +129,6 @@ impl FormatResolver {
             Some(path) => cargo_edition(path)?,
             None => None,
         };
-        let needs_editions = self.overrides.style_edition.is_none()
-            || (self.overrides.edition.is_none() && cargo_edition.is_none());
         let rustfmt = find_ancestor_file(directory, &[".rustfmt.toml", "rustfmt.toml"])?;
         let path = rustfmt.path.as_deref();
         let document: RustfmtDocument = match path {
@@ -151,39 +149,22 @@ impl FormatResolver {
                 io::Error::other("tab_spaces must be greater than zero when hard_tabs is true"),
             ));
         }
-        let mut rustfmt_edition = None;
-        let mut rustfmt_style = None;
-        if needs_editions {
-            if let Some(value) = document.edition {
-                let path = path.unwrap();
-                rustfmt_edition = Some(Resolved::new(
-                    parse_setting(path, "edition", &value)?,
-                    Origin::file(path, "edition"),
-                ));
-            }
-            if let Some(value) = document.style_edition {
-                let path = path.unwrap();
-                rustfmt_style = Some(Resolved::new(
-                    parse_setting(path, "style_edition", &value)?,
-                    Origin::file(path, "style_edition"),
-                ));
-            }
-        }
-        let edition = self
-            .overrides
-            .edition
-            .clone()
-            .or(cargo_edition)
-            .or(rustfmt_edition)
-            .unwrap_or_else(|| {
-                Resolved::new(SourceEdition::E2024, Origin::Default(rustfmt.path.clone()))
-            });
-        let style_edition = self
-            .overrides
-            .style_edition
-            .clone()
-            .or(rustfmt_style)
-            .unwrap_or_else(|| Resolved::new(edition.value.into(), Origin::ParsingEdition));
+        let edition = resolve_edition(
+            self.overrides.edition.clone().or(cargo_edition),
+            path,
+            "edition",
+            document.edition,
+        )?
+        .unwrap_or_else(|| {
+            Resolved::new(SourceEdition::E2024, Origin::Default(rustfmt.path.clone()))
+        });
+        let style_edition = resolve_edition(
+            self.overrides.style_edition.clone(),
+            path,
+            "style_edition",
+            document.style_edition,
+        )?
+        .unwrap_or_else(|| Resolved::new(edition.value.into(), Origin::ParsingEdition));
         Ok(ResolvedFormat {
             edition,
             style_edition,
@@ -194,6 +175,24 @@ impl FormatResolver {
             rustfmt,
         })
     }
+}
+
+fn resolve_edition<T: FromStr<Err = String>>(
+    preferred: Option<Resolved<T>>,
+    path: Option<&Path>,
+    key: &'static str,
+    value: Option<toml::Value>,
+) -> Result<Option<Resolved<T>>, FileError> {
+    let (None, Some(path), Some(value)) = (&preferred, path, value) else {
+        return Ok(preferred);
+    };
+    let text = value
+        .as_str()
+        .ok_or_else(|| edition_error(path, &format!("{key} must be a string")))?;
+    Ok(Some(Resolved::new(
+        parse_setting(path, key, text)?,
+        Origin::file(path, key),
+    )))
 }
 
 fn cargo_edition(path: &Path) -> Result<Option<Resolved<SourceEdition>>, FileError> {
