@@ -71,8 +71,14 @@ fn closed_output_preserves_completed_updates_and_stops_on_failure(
 ) {
     let project = tempdir().unwrap();
     fs::create_dir(project.path().join(".git")).unwrap();
-    let input = fixture("cases/mod_use_groups", "input.rs");
-    let expected = fixture("cases/mod_use_groups", "expected.rs");
+    // A short result without a newline stays buffered until stdout is flushed.
+    let case = if mode == "stdin" {
+        "cases/no_final_newline"
+    } else {
+        "cases/mod_use_groups"
+    };
+    let input = fixture(case, "input.rs");
+    let expected = fixture(case, "expected.rs");
     let paths = ["first.rs", "last.rs"].map(|name| project.path().join(name));
     for path in &paths {
         fs::write(path, &input).unwrap();
