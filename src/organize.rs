@@ -346,10 +346,7 @@ impl Organizer<'_> {
     }
 
     fn collect_module(&mut self, module: &ast::Module) {
-        if !module.attrs_with_doc().all(|attribute| match attribute {
-            ast::AnyAttr::DocComment(_) => true,
-            ast::AnyAttr::Attr(attribute) => allows_module_body(&attribute),
-        }) {
+        if !module.attrs_with_doc().all(allows_scope_attribute) {
             return;
         }
         let Some(list) = module.item_list() else {
@@ -368,9 +365,10 @@ impl Organizer<'_> {
 }
 
 fn allows_inner_header(attribute: ast::AnyAttr) -> bool {
-    if !attribute.kind().is_inner() {
-        return false;
-    }
+    attribute.kind().is_inner() && allows_scope_attribute(attribute)
+}
+
+fn allows_scope_attribute(attribute: ast::AnyAttr) -> bool {
     let ast::AnyAttr::Attr(attribute) = attribute else {
         return true;
     };
@@ -406,24 +404,6 @@ fn allows_inner_header(attribute: ast::AnyAttr) -> bool {
                 tokens.l_paren_token().is_some() && tokens.r_paren_token().is_some()
             })
         }
-        _ => false,
-    }
-}
-
-fn allows_module_body(attribute: &ast::Attr) -> bool {
-    match attribute.meta() {
-        Some(ast::Meta::CfgMeta(_)) => true,
-        Some(
-            meta @ (ast::Meta::KeyValueMeta(_)
-            | ast::Meta::PathMeta(_)
-            | ast::Meta::TokenTreeMeta(_)),
-        ) => meta.path().is_some_and(|path| {
-            path.qualifier().is_none()
-                && path.coloncolon_token().is_none()
-                && path
-                    .as_single_name_ref()
-                    .is_some_and(|name| name.text() == "doc")
-        }),
         _ => false,
     }
 }

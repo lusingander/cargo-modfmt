@@ -127,6 +127,10 @@ mod attribute_comments {
 #[allow(dead_code)]
 mod outer_lint {
     #![allow(dead_code)]
-    mod z; mod a;
-    mod child { mod y; mod x; }
+    mod a;
+    mod z;
+    mod child {
+        mod x;
+        mod y;
+    }
 }
