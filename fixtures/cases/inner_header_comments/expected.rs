@@ -105,7 +105,7 @@ mod mod_doc {
 
 mod unsupported_use {
     #![allow(dead_code)]
-    use {std::path::Path, std::collections::BTreeMap};
+    use {std::path::Path, {std::collections::BTreeMap}};
     mod z; mod a;
     fn boundary() {}
     mod b;

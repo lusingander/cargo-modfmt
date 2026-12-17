@@ -480,18 +480,11 @@ fn module_declaration(item: &ast::Item) -> Option<Declaration> {
     })
 }
 
-fn use_declaration(import: &ast::Use) -> Option<Declaration> {
+fn collect_use(import: &ast::Use, declarations: &mut Vec<Declaration>) -> Option<()> {
     if import.attrs_with_doc().next().is_some() {
         return None;
     }
     let tree = import.use_tree()?;
-    let mut parsed = ImportTree::parse(&tree, true, false)?;
-    parsed.normalize();
-    let group = match identifier_name(parsed.path.first()?) {
-        "std" | "core" | "alloc" => DeclarationGroup::StandardUse,
-        "crate" | "self" | "super" => DeclarationGroup::LocalUse,
-        _ => DeclarationGroup::ExternalUse,
-    };
     let keyword = import.use_token()?;
     let semicolon = import.semicolon_token()?;
     let visibility = import.visibility();
@@ -499,12 +492,47 @@ fn use_declaration(import: &ast::Use) -> Option<Declaration> {
         .as_ref()
         .map(|visibility| visibility.syntax().text_range().start())
         .unwrap_or_else(|| keyword.text_range().start());
-    Some(Declaration {
-        group,
-        range: usize::from(start)..usize::from(semicolon.text_range().end()),
-        visibility: normalize_visibility(visibility)?,
-        kind: DeclarationKind::Use(parsed),
-    })
+    let range = usize::from(start)..usize::from(semicolon.text_range().end());
+    let visibility = normalize_visibility(visibility)?;
+
+    let mut push = |root: &ast::UseTree, absolute: bool| {
+        let mut parsed = ImportTree::parse(root, true, false)?;
+        if absolute {
+            if parsed.absolute
+                || matches!(parsed.path.first()?.as_str(), "self" | "super" | "crate")
+            {
+                return None;
+            }
+            parsed.absolute = true;
+        }
+        parsed.normalize();
+        let group = match identifier_name(parsed.path.first()?) {
+            "std" | "core" | "alloc" => DeclarationGroup::StandardUse,
+            "crate" | "self" | "super" => DeclarationGroup::LocalUse,
+            _ => DeclarationGroup::ExternalUse,
+        };
+        declarations.push(Declaration {
+            group,
+            range: range.clone(),
+            visibility: visibility.clone(),
+            kind: DeclarationKind::Use(parsed),
+        });
+        Some(())
+    };
+
+    if tree.path().is_some() {
+        return push(&tree, false);
+    }
+    if tree.rename().is_some() || tree.star_token().is_some() {
+        return None;
+    }
+    let absolute = tree.coloncolon_token().is_some();
+    let mut roots = tree.use_tree_list()?.use_trees();
+    push(&roots.next()?, absolute)?;
+    for root in roots {
+        push(&root, absolute)?;
+    }
+    Some(())
 }
 
 fn normalize_visibility(visibility: Option<ast::Visibility>) -> Option<String> {
@@ -591,17 +619,19 @@ fn prepare_run<'a>(
     file_endings: LineEndings,
     style: StyleEdition,
 ) -> Option<DeclarationRun<'a>> {
-    let declarations: Vec<_> = items
-        .iter()
-        .map(|item| match item {
-            ast::Item::Use(import) => use_declaration(import),
-            _ => module_declaration(item),
-        })
-        .collect::<Option<_>>()?;
+    let mut declarations = Vec::with_capacity(items.len());
+    for item in items {
+        match item {
+            ast::Item::Use(import) => collect_use(import, &mut declarations)?,
+            _ => declarations.push(module_declaration(item)?),
+        }
+    }
+    // Roots expanded from the same use item share its source range.
     if declarations.windows(2).any(|pair| {
-        !source[pair[0].range.end..pair[1].range.start]
-            .chars()
-            .all(char::is_whitespace)
+        pair[0].range != pair[1].range
+            && !source[pair[0].range.end..pair[1].range.start]
+                .chars()
+                .all(char::is_whitespace)
     }) {
         return None;
     }
@@ -654,7 +684,7 @@ fn compare_declarations(left: &Declaration, right: &Declaration, style: StyleEdi
         .cmp(&right.group)
         .then_with(|| match (&left.kind, &right.kind) {
             (DeclarationKind::Use(left), DeclarationKind::Use(right)) => {
-                compare_trees(left, right, style)
+                compare_trees(left, right, style).then_with(|| left.origin.cmp(&right.origin))
             }
             (DeclarationKind::Module(left), DeclarationKind::Module(right)) => {
                 identifier_name(left).cmp(identifier_name(right))

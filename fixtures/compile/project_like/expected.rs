@@ -42,8 +42,8 @@ mod attributed {
     }
 }
 
-mod unsupported {
-    use {std::path::Path, std::collections::BTreeMap};
+mod root_group {
+    use std::{collections::BTreeMap, path::Path};
 
     pub fn value() -> usize {
         Path::new("tree").as_os_str().len() + BTreeMap::<u8, u8>::new().len()
@@ -80,7 +80,7 @@ fn main( ) {
     let total = run(load_application_configuration() + resolve_environment_configuration())
         + collect_application_metrics() + Metrics::metric_value() + ApplicationType(17).0
         + extra_value() + worker::value() + commented::value() + attributed::value()
-        + unsupported::value() + opaque::value() + local_value!() + MetricAgain() + LoadAgain()
+        + root_group::value() + opaque::value() + local_value!() + MetricAgain() + LoadAgain()
         + Path::new("root").as_os_str().len() + LocalPath::new("body").as_os_str().len()
         + BTreeMap::<u8, u8>::new().len() + LocalMap::<u8, u8>::new().len();
     assert_eq!(source, "use z::Z; use a::A;");

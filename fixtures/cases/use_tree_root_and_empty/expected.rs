@@ -1,11 +1,15 @@
-mod z;
-use {std::io, crate::Item};
 mod a;
+mod z;
+
+use std::io;
+
+use crate::Item;
 
 fn mixed_roots() {}
 
-use {std::path::Path, std::io::Read};
-use foo::{B, A};
+use std::{io::Read, path::Path};
+
+use foo::{A, B};
 
 fn same_category_roots() {}
 
@@ -34,3 +38,29 @@ use foo::{
     a::{A, B},
     z::Z,
 };
+
+fn visible_roots() {}
+
+pub(crate) use std::io::{self as Io, Read, Write};
+
+use lib::Other;
+pub(crate) use lib::{Item, *};
+
+pub(crate) use crate::Config;
+
+fn protected_roots() {}
+
+use z::Z;
+use {bar::B, /* keep */ bar::A};
+use a::A;
+
+fn nested_root() {}
+
+use z::Z;
+use {bar::B, {bar::A}};
+use a::A;
+
+fn equal_root_names() {}
+
+use foo::Thing as Z;
+use r#foo::Thing as A;
