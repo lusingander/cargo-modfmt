@@ -205,6 +205,41 @@ exclude = ['src/config-skip.rs']
     assert!(output.stderr.is_empty());
 }
 
+#[rstest]
+fn explicit_subdirectories_obey_default_exclusions(
+    #[values(true, false)] repository: bool,
+    #[values(true, false)] respect_gitignore: bool,
+) {
+    let project = project();
+    let root = project.path();
+    if repository {
+        fs::create_dir(root.join(".git")).unwrap();
+    }
+    put(
+        root,
+        "modfmt.toml",
+        format!("[files]\nrespect_gitignore = {respect_gitignore}\n"),
+    );
+    source(root, "target/build/generated.rs");
+    source(root, ".hidden/inner/source.rs");
+    source(root, "src/targeted/keep.rs");
+    let output = execute(
+        root,
+        &[
+            "files",
+            "target/build",
+            ".hidden/inner",
+            "src/targeted",
+            "target/build/generated.rs",
+        ],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        output.stdout,
+        b"\"src/targeted/keep.rs\"\n\"target/build/generated.rs\"\n"
+    );
+}
+
 #[test]
 fn ignored_ancestor_cannot_be_reincluded_or_read_from_an_explicit_directory() {
     let project = project();

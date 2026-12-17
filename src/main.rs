@@ -136,7 +136,7 @@ fn run(args: Args) -> Result<ExitCode, Box<dyn Error>> {
             return Ok(ExitCode::SUCCESS);
         }
     };
-    let paths = targets::collect(&inputs.paths, &config)?;
+    let paths = targets::collect(&inputs.paths, &config, &cwd)?;
     let inputs = paths
         .into_iter()
         .map(|path| {
