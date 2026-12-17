@@ -10,6 +10,7 @@ use crate::{
     file::FileError,
     format::{FormatResolver, ResolvedFormat},
     settings::{FileSearch, Origin, Resolved},
+    targets::input_metadata,
 };
 
 pub fn run(
@@ -19,7 +20,7 @@ pub fn run(
     resolver: &mut FormatResolver,
 ) -> Result<(), FileError> {
     let path = path.unwrap_or(cwd);
-    let metadata = fs::symlink_metadata(path)
+    let metadata = input_metadata(path)
         .map_err(|error| FileError::new(path, "inspect configuration target", error))?;
     if !metadata.is_file() && !metadata.is_dir() {
         return Err(FileError::new(

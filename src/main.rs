@@ -136,7 +136,7 @@ fn run(args: Args) -> Result<ExitCode, Box<dyn Error>> {
             return Ok(ExitCode::SUCCESS);
         }
     };
-    let paths = targets::collect(&inputs.paths, &config)?;
+    let paths = targets::collect(&inputs.paths, &config, &cwd)?;
     let inputs = paths
         .into_iter()
         .map(|path| {
@@ -154,6 +154,8 @@ fn format_stdin(options: FormatOptions) -> Result<(), Box<dyn Error>> {
     io::stdin().lock().read_to_end(&mut input)?;
     let source = String::from_utf8(input)?;
     let output = organize(&source, options)?;
-    io::stdout().lock().write_all(output.as_bytes())?;
+    let mut stdout = io::stdout().lock();
+    stdout.write_all(output.as_bytes())?;
+    stdout.flush()?;
     Ok(())
 }

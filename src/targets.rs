@@ -11,12 +11,18 @@ use crate::{
     file::FileError,
 };
 
-pub fn collect(paths: &[PathBuf], config: &Config) -> Result<Vec<PathBuf>, FileError> {
+// A trailing slash or /. would make the OS follow a final directory symlink.
+// Keep the original path for canonicalization and diagnostics.
+pub fn input_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    fs::symlink_metadata(path.components().as_path())
+}
+
+pub fn collect(paths: &[PathBuf], config: &Config, cwd: &Path) -> Result<Vec<PathBuf>, FileError> {
     let mut seen = HashSet::new();
     let mut targets = Vec::new();
     for path in paths {
-        let metadata = fs::symlink_metadata(path)
-            .map_err(|error| FileError::new(path, "inspect file", error))?;
+        let metadata =
+            input_metadata(path).map_err(|error| FileError::new(path, "inspect file", error))?;
         if !metadata.is_file() && !metadata.is_dir() {
             return Err(invalid_type(path));
         }
@@ -26,7 +32,8 @@ pub fn collect(paths: &[PathBuf], config: &Config) -> Result<Vec<PathBuf>, FileE
             if default_excluded(&canonical) || config.exclusions.matches(&canonical, true) {
                 continue;
             }
-            let Some(mut rules) = parent_rules(&canonical, config.respect_gitignore.value)? else {
+            let Some(mut rules) = parent_rules(&canonical, cwd, config.respect_gitignore.value)?
+            else {
                 continue;
             };
             let mut discovered = Vec::new();
@@ -110,21 +117,32 @@ fn ignored(path: &Path, is_dir: bool, rules: &[Gitignore]) -> bool {
         .is_some_and(|matched| matched.is_ignore())
 }
 
-fn parent_rules(root: &Path, enabled: bool) -> Result<Option<Vec<Gitignore>>, FileError> {
+fn parent_rules(
+    root: &Path,
+    cwd: &Path,
+    enabled: bool,
+) -> Result<Option<Vec<Gitignore>>, FileError> {
     let mut rules = Vec::new();
-    if !enabled {
-        return Ok(Some(rules));
-    }
     let mut ancestors = Vec::new();
-    let mut repository = false;
+    let mut repository = None;
     for directory in root.ancestors() {
         ancestors.push(directory);
         if exists(&directory.join(".git"))? {
-            repository = true;
+            repository = Some(directory);
             break;
         }
     }
-    if repository {
+    // Check the path inside the repository, even with .gitignore disabled.
+    // Outside a repository, stop at the working directory when it is an ancestor.
+    let boundary = repository.unwrap_or(cwd);
+    if root
+        .ancestors()
+        .take_while(|&dir| dir != boundary)
+        .any(default_excluded)
+    {
+        return Ok(None);
+    }
+    if repository.is_some() && enabled {
         for directory in ancestors.iter().rev().take(ancestors.len() - 1) {
             // An excluded ancestor cannot be re-included by rules inside it.
             if ignored(directory, true, &rules) {

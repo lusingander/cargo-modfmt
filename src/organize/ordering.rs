@@ -1,4 +1,4 @@
-use std::cmp::Ordering;
+use std::{borrow::Cow, cmp::Ordering};
 
 use crate::organize::{
     StyleEdition,
@@ -7,9 +7,7 @@ use crate::organize::{
 
 impl StyleEdition {
     fn compare_names(self, left: &str, right: &str) -> Ordering {
-        if left.is_empty() || right.is_empty() {
-            left.cmp(right)
-        } else if matches!(self, Self::E2024) {
+        if matches!(self, Self::E2024) {
             version_compare(identifier_name(left), identifier_name(right))
         } else {
             let key = |name: &str| {
@@ -69,7 +67,7 @@ fn compare_children(
 }
 
 enum SortSegment<'a> {
-    Name(&'a str),
+    Name(Cow<'a, str>),
     Glob,
     Group(&'a [ImportTree]),
 }
@@ -77,9 +75,9 @@ enum SortSegment<'a> {
 impl SortSegment<'_> {
     fn rank(&self) -> u8 {
         match self {
-            Self::Name("self") => 0,
-            Self::Name("super") => 1,
-            Self::Name("crate") => 2,
+            Self::Name(name) if name == "self" => 0,
+            Self::Name(name) if name == "super" => 1,
+            Self::Name(name) if name == "crate" => 2,
             Self::Name(_) => 3,
             Self::Glob => 4,
             Self::Group(_) => 5,
@@ -106,16 +104,20 @@ impl SortSegment<'_> {
 }
 
 fn sort_segments(tree: &ImportTree) -> impl Iterator<Item = SortSegment<'_>> {
-    let absolute = tree.absolute.then_some(SortSegment::Name(""));
+    // Rustfmt compares the leading :: as part of the first name.
+    let names = tree.path.iter().enumerate().map(|(index, name)| {
+        SortSegment::Name(if index == 0 && tree.absolute {
+            Cow::Owned(format!("::{name}"))
+        } else {
+            Cow::Borrowed(name)
+        })
+    });
     let tail = match &tree.body {
         ImportTreeBody::Glob => Some(SortSegment::Glob),
         ImportTreeBody::Group(children) => Some(SortSegment::Group(children)),
         _ => None,
     };
-    absolute
-        .into_iter()
-        .chain(tree.path.iter().map(|name| SortSegment::Name(name)))
-        .chain(tail)
+    names.chain(tail)
 }
 
 pub fn compare_trees(left: &ImportTree, right: &ImportTree, style: StyleEdition) -> Ordering {
