@@ -395,6 +395,24 @@ mod unix {
         );
     }
 
+    #[rstest]
+    fn final_directory_symlinks_are_rejected(
+        #[values("files", "check", "write", "config")] mode: &str,
+        #[values("linked/", "linked//", "linked/.")] path: &str,
+    ) {
+        let project = project();
+        let root = project.path();
+        source(root, "real/main.rs");
+        symlink("real", root.join("linked")).unwrap();
+        let output = execute(root, &[mode, path]);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert!(output.stdout.is_empty());
+        assert_eq!(
+            fs::read(root.join("real/main.rs")).unwrap(),
+            fixture("cases/mod_use_groups", "input.rs")
+        );
+    }
+
     #[test]
     fn discovery_does_not_follow_links_or_open_special_files() {
         let project = project();

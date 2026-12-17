@@ -11,12 +11,18 @@ use crate::{
     file::FileError,
 };
 
+// A trailing slash or /. would make the OS follow a final directory symlink.
+// Keep the original path for canonicalization and diagnostics.
+pub fn input_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    fs::symlink_metadata(path.components().as_path())
+}
+
 pub fn collect(paths: &[PathBuf], config: &Config) -> Result<Vec<PathBuf>, FileError> {
     let mut seen = HashSet::new();
     let mut targets = Vec::new();
     for path in paths {
-        let metadata = fs::symlink_metadata(path)
-            .map_err(|error| FileError::new(path, "inspect file", error))?;
+        let metadata =
+            input_metadata(path).map_err(|error| FileError::new(path, "inspect file", error))?;
         if !metadata.is_file() && !metadata.is_dir() {
             return Err(invalid_type(path));
         }
