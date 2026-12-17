@@ -13,3 +13,12 @@ fn path_before_anchor() {}
 
 pub use ::foo::Item as Absolute;
 use foo::Item as Relative;
+
+fn absolute_order() {}
+
+use ::r#std::io;
+use ::std::fmt;
+
+use _local::C;
+use ::Zed::A;
+use ::alpha::B;
