@@ -116,7 +116,7 @@ Sorting those aliases would bring the two `B` imports together, which causes the
 
 For import classification, `r#std` is treated as `std` in every style edition, and a leading `::` does not change the import group.
 
-Import path sorting depends on the style edition: 2024 compares names without `r#`, while 2015–2021 compare the original spelling including that prefix. For example, `use foo::{r#beta, alpha, gamma};` becomes `use foo::{alpha, r#beta, gamma};` in 2024, but `use foo::{alpha, gamma, r#beta};` in the older styles. Module-name comparisons, alias comparisons, and duplicate checks ignore `r#` in every style edition. Output retains the raw spelling.
+Import path sorting depends on the style edition: 2024 compares names without `r#`, while 2015–2021 compare the original spelling including that prefix. For example, `use foo::{r#beta, alpha, gamma};` becomes `use foo::{alpha, r#beta, gamma};` in 2024, but `use foo::{alpha, gamma, r#beta};` in the older styles. For absolute paths, the leading `::` is part of the first name during sorting. For example, in 2024 `::r#std::io` sorts before `::std::fmt` because the first name starts with `::` and retains its `r#`. Module-name comparisons, alias comparisons, and duplicate checks ignore `r#` in every style edition. Output retains the raw spelling.
 
 Input:
 
