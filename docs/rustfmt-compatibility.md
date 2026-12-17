@@ -139,6 +139,27 @@ The compared nightly grouping does not classify these raw and absolute spellings
 
 Classification does not make paths interchangeable for merging. The tool keeps `foo::A`, `::foo::B`, and `r#foo::C` as separate declarations. It also keeps `super` and `super::super` as separate merge roots, without trying to resolve their destinations.
 
+### Top-level groups and shared prefixes
+
+A top-level brace group is split into imports with the same visibility. Each import joins its usual group and can merge with neighboring declarations. A leading `::` before the opening brace applies to every root.
+
+In this example both I/O imports have the same visibility.
+
+```rust
+pub use {crate::Config, std::io::Read};
+pub use std::io::Write;
+```
+
+The tool merges them and places the local import in its own group.
+
+```rust
+pub use std::io::{Read, Write};
+
+pub use crate::Config;
+```
+
+Shared prefixes are consolidated even within a single declaration. For example, `use foo::{a::A, a::B};` becomes `use foo::a::{A, B};`. The same merge restrictions apply in both cases.
+
 ### Merging is conservative and preserves duplicates
 
 Imports merge only when their root spelling, absolute/relative form, and normalized visibility match. For example:
@@ -249,7 +270,7 @@ Rustfmt can sort function-local imports. Formatting expressions, function bodies
 
 ### Some inline modules are not visited
 
-An inline module with no outer attributes is visited. Outer `#[cfg(...)]`, `#[doc = ...]`, and documentation comments are also allowed; their text stays in place, and `cfg` conditions are not evaluated.
+An inline module with no outer attributes is visited. The tool also visits modules with documentation comments, `#[cfg(...)]`, `#[doc = ...]`, or the unqualified lint attributes listed under [supported inner headers](#supported-inner-headers-stay-in-place). Attribute text stays in place and `cfg` conditions are not evaluated.
 
 An inline module with `cfg_attr`, `macro_use`, a custom attribute, or a qualified attribute such as `custom::doc` is left entirely unchanged. Its descendant modules are not visited either.
 
@@ -295,6 +316,8 @@ fn boundary() {}
 use bar::{A, Z};
 ```
 
+At file level, the tool also accepts `#![no_std]`, `#![no_main]`, and the `recursion_limit` and `type_length_limit` attributes with string literals such as `#![recursion_limit = "128"]`.
+
 If any inner header is outside this set, a section starting at the scope's first item stays unchanged. This includes `cfg_attr`, custom or qualified attributes such as `custom::doc` and `rustfmt::skip`, and other crate settings. Even `cfg_attr(test, allow(unused_imports))` protects a leading section. Sections after another item and independently eligible child modules can still be organized.
 
 Ordinary comments before, between, or after the headers protect the first section, including comments separated by blank lines. Attributes and documentation on the declarations themselves also retain their usual protection. The outer-attribute rules for visiting an inline module remain as described above.
@@ -305,25 +328,13 @@ If any declaration in a section uses unsupported syntax, the **whole section** s
 
 | Unsupported form | Examples |
 | --- | --- |
-| A brace group without a path of its own, at any nesting level | `use {std::io, crate::Item};`, `use foo::{{A, B}, C};` |
+| A nested brace group without a path of its own | `use {foo::A, {bar::B}};`, `use foo::{{A, B}, C};` |
 | An empty group, at any nesting level | `use foo::{};`, `use foo::{a::{}, B};` |
-| A child path beginning with `self::`, `super::`, `crate::`, or `::` | `use foo::{self::a::A, Z};` |
+| A child path starting with `self::`, `super::`, `crate::`, or `::` inside a named group | `use foo::{self::a::A, Z};` |
 | A bare qualifier import without an alias | `use crate;`, `use super;`, `use crate::{self};` |
 | Other unsupported keyword positions or a pathless glob | `use foo::super::Item;`, `use *;` |
 
 These examples describe parsing and organization coverage, not whether Rust accepts every form in every context. A syntax error reported by the parser is an error for the entire file, rather than a successful skip. A syntactically valid file is not necessarily compilable: the tool does not resolve names or check import collisions.
-
-### Existing siblings are not regrouped within a single declaration
-
-The tool sorts this import, but keeps its import structure:
-
-```rust
-use foo::{a::A, a::B};
-```
-
-It does not turn it into `use foo::a::{A, B};` just to consolidate the shared prefix. The compared nightly `Crate` setting does. Multiple compatible declarations can be merged and share such prefixes; this limitation concerns an existing single declaration.
-
-Singleton braces and redundant ordinary aliases are normalized, so `use foo::{Item};` and `use foo::Item as Item;` both become `use foo::Item;`. Preserving a single declaration's shared prefixes does not mean preserving every brace or space.
 
 ### An unformatted input may still fail stable fmt check
 
