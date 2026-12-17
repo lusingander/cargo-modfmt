@@ -551,16 +551,16 @@ fn merge_imports(declarations: Vec<Declaration>) -> Vec<Declaration> {
         }
     }
     for (key, mut candidate) in candidates {
-        if candidate.len() < 2 {
-            output.extend(candidate);
-            continue;
-        }
         let mut bindings = Vec::new();
         let mut prefix = Vec::new();
         for declaration in &candidate {
             if let DeclarationKind::Use(tree) = &declaration.kind {
                 tree.collect_bindings(&mut prefix, &mut bindings);
             }
+        }
+        if bindings.len() < 2 {
+            output.extend(candidate);
+            continue;
         }
         bindings.sort_by(|left, right| left.key().cmp(&right.key()));
         // Safety compares identifier names; construction needs exact spellings adjacent.
