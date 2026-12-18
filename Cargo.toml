@@ -15,14 +15,14 @@ rust-version = "1.98.0"
 exclude = ["/.github", "/docs"]
 
 [dependencies]
-clap = { version = "4.6.7", features = ["derive"] }
-ignore = "0.4.34"
-ra_ap_syntax = "0.0.362"
-serde = { version = "1.0.229", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
+ignore = "0.4.35"
+ra_ap_syntax = "0.0.372"
+serde = { version = "1.0.230", features = ["derive"] }
 tempfile = "3.27.0"
-toml = { version = "1.2.1", default-features = false, features = ["parse", "serde", "std"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 unicode-width = "0.2.3"
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
-rstest = { version = "0.28.0", default-features = false }
+rstest = { version = "0.29.1", default-features = false }
