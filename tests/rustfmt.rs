@@ -34,6 +34,7 @@ fn format(formatter: &OsString, version: &str, config: &Path, source: &Path, che
 #[rstest]
 #[case::groups("cases/mod_use_groups/input.rs", &["alpha", "beta", "zebra", "utils"])]
 #[case::absolute("cases/use_absolute_roots/input.rs", &[])]
+#[case::grouped_roots("compile/absolute_roots/input.rs", &[])]
 #[case::raw("cases/use_raw_order/input.rs", &["alpha", "beta", "gamma", "match", "zeta"])]
 #[case::merge("cases/use_layout_merge/input.rs", &["alpha", "zebra"])]
 #[case::prefixes("cases/use_merge_prefixes/input.rs", &[])]

@@ -24,8 +24,8 @@ use foo::A as Alias;
 
 fn absolute() {}
 
+use bar::{A, B};
 use foo::{self, A};
-use {bar::B, bar::A};
 
 fn root_group() {}
 

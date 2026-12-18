@@ -81,3 +81,27 @@ mod qualified_doc {
     mod z;
     mod a;
 }
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[warn(unused_imports)]
+#[deny(unused_variables)]
+#[forbid(unsafe_code)]
+#[expect(dead_code)]
+mod linted {
+    use std::io;
+    use std::fmt;
+}
+
+#[custom::allow(dead_code)]
+mod qualified_lint {
+    use std::io;
+    use std::fmt;
+}
+
+#[allow(dead_code)]
+#[rustfmt::skip]
+mod skipped {
+    use std::io;
+    use std::fmt;
+}

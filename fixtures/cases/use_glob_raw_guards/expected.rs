@@ -10,8 +10,9 @@ mod a;
 
 fn attribute() {}
 
+use ::bar::B;
+use bar::A;
 use foo::{r#type, *};
-use {::bar::B, bar::A};
 
 fn root_group() {}
 

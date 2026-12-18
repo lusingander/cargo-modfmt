@@ -1,7 +1,6 @@
 use foo::{
     Item, Item as Alpha, Item as Zed, Item as _,
-    a::Thing as Z,
-    a::{A as Y, B as Z},
+    a::{A as Y, B as Z, Thing as Z},
     z::Thing as A,
 };
 

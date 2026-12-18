@@ -10,10 +10,8 @@ mod outer {
         pub fn z() -> u32 { 2 }
     }
 
-    use vendor::z as relative_z;
-    use ::vendor::z as absolute_z;
-    use vendor::a as relative_a;
-    use ::vendor::a as absolute_a;
+    use {vendor::z as relative_z, vendor::a as relative_a};
+    use ::{vendor::z as absolute_z, vendor::a as absolute_a};
 
     pub fn total() -> u32 {
         assert_eq!(self::vendor::a() + self::vendor::z(), 3);

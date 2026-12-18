@@ -34,4 +34,7 @@ use foo::{a, alpha::A};
 
 fn segment_prefix() {}
 
-use foo::{a::A, a::B, b::Only};
+use foo::{
+    a::{A, B},
+    b::Only,
+};

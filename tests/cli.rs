@@ -108,6 +108,7 @@ fn check_source(
 #[case::mixed_last_ending("mixed_last_ending")]
 #[case::inner_attribute("inner_attribute")]
 #[case::inner_documentation("inner_documentation")]
+#[case::crate_headers("crate_headers")]
 #[case::inner_header_guards("inner_header_guards")]
 #[case::inner_header_comments("inner_header_comments")]
 #[case::inner_header_crlf_bom_no_final_newline("inner_header_crlf_bom_no_final_newline")]

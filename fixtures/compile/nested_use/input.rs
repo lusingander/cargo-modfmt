@@ -1,4 +1,4 @@
-use std::{num::{NonZeroU32, NonZeroU16}, mem::size_of};
+use std::{num::NonZeroU32, num::NonZeroU16, mem::size_of};
 pub use crate::model::{Public, exported};
 mod model;
 use crate::model::{z::z_value, a::{second, first}};

@@ -43,10 +43,12 @@ use foo::r#type;
 
 fn raw_identifier() {}
 
-mod z;
-use {std::io, crate::Thing};
-use std::fmt;
 mod a;
+mod z;
+
+use std::{fmt, io};
+
+use crate::Thing;
 
 fn root_group() {}
 
